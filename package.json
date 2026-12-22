@@ -1,0 +1,17 @@
+{
+  "name": "tokyo-shift",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.js",
+    "build": "node scripts/build.js",
+    "test": "node tests/physics.js && node tests/rx7.js && node tests/game.js"
+  },
+  "dependencies": {
+    "three": "0.169.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "1.51.1"
+  }
+}

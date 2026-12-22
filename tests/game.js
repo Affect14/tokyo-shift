@@ -1,0 +1,190 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+import { serve } from '../scripts/server.js'
+
+const target = process.argv[2]
+const server = target ? null : await serve()
+const url = target || server.url
+const modules = !url.startsWith('file:')
+const errors = []
+let browser
+try {
+  browser = await chromium.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+    headless: true,
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
+  page.setDefaultTimeout(45000)
+  page.on('pageerror', (e) => {
+    console.error(e)
+    errors.push(e.message)
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error') {
+      console.error(m.text().slice(-800))
+      errors.push(m.text().slice(-800))
+    }
+  })
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.status() + ' ' + r.url().slice(0, 150))
+  })
+  const click = (selector) => page.locator(selector).click()
+  const key = (name) => page.keyboard.press(name)
+  const attr = (selector, name) => page.getAttribute(selector, name)
+  const visible = (selector) => page.waitForSelector(selector)
+  const ready = () => page.waitForSelector('#load', { state: 'hidden', timeout: 90000 })
+  const checkMusic = (playing) =>
+    page.waitForFunction((on) => {
+      const track = document.querySelector('#soundtrack')
+      return on ? !track.paused && track.currentTime > 0 : track.paused
+    }, playing)
+  const traffic = () =>
+    page.evaluate(async () => (await import('./src/game/session.js')).session.traffic.length)
+  const menu = async () => {
+    await key('Escape')
+    await click('button[data-id="menu"]')
+    await visible('#home')
+  }
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
+  await ready()
+  assert.match(await page.textContent('#activeCar'), /R32/)
+  await checkMusic(false)
+  console.log('Ready', url)
+
+  await click('#garage')
+  await click('[data-model="1"]')
+  await click('[data-color="5"]')
+  await click('[data-view="2"]')
+  assert.equal(await attr('[data-view="2"]', 'aria-pressed'), 'true')
+  await click('[data-model="0"]')
+  assert.equal(await attr('[data-color="0"]', 'aria-pressed'), 'true')
+  await click('[data-view="1"]')
+  await click('[data-model="1"]')
+  assert.equal(await attr('[data-color="5"]', 'aria-pressed'), 'true')
+  await click('#ready')
+  assert.match(await page.textContent('#activeCar'), /RX-7/)
+  console.log('Garage, models, camera angles, paints OK')
+
+  await click('#settings')
+  const sliders = page.locator('.level input')
+  assert.deepEqual(
+    await sliders.evaluateAll((list) => list.map((el) => +el.value)),
+    [0.5, 0.55, 0.35, 0.35],
+  )
+  for (const [i, level] of ['0.44', '0.32', '0.21', '0.18'].entries()) {
+    await sliders.nth(i).fill(level)
+  }
+  await key('Escape')
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 })
+  await ready()
+  assert.match(await page.textContent('#activeCar'), /RX-7/)
+  await click('#settings')
+  assert.deepEqual(
+    await sliders.evaluateAll((list) => list.map((el) => +el.value)),
+    [0.44, 0.32, 0.21, 0.18],
+  )
+  await key('Escape')
+  console.log('Sound levels and garage persistence OK')
+
+  await click('#free')
+  await click('#go')
+  await visible('#race')
+  assert.equal(await page.textContent('#label'), 'Бесконечный')
+  await checkMusic(true)
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => +document.querySelector('#km').textContent >= 12)
+  await page.keyboard.down('d')
+  if (modules) {
+    await page.waitForFunction(async () => {
+      const { session } = await import('./src/game/session.js')
+      const { snd } = await import('./src/audio/mixer.js')
+      return (
+        session.player.turn > 0.1 &&
+        session.player.yawRate > 0 &&
+        snd.a.state === 'running' &&
+        Math.abs(snd.motor.gain.value - 0.21) < 0.01 &&
+        Math.abs(snd.ambient.gain.value - 0.18) < 0.01 &&
+        snd.engine.gain.value > 0 &&
+        snd.wind.g.gain.value > 0
+      )
+    })
+  }
+  await page.keyboard.up('d')
+  await page.keyboard.up('w')
+  await page.keyboard.down('s')
+  await page.waitForFunction(() => +document.querySelector('#km').textContent < 10)
+  await page.keyboard.up('s')
+  await click('#camera')
+  assert.match(await attr('#camera', 'title'), /За машиной/)
+  await key('c')
+  assert.match(await attr('#camera', 'title'), /Капот/)
+  await key('c')
+  assert.match(await attr('#camera', 'title'), /Салон/)
+  await key('n')
+  await checkMusic(false)
+  await click('#music')
+  await checkMusic(true)
+  await key('m')
+  await checkMusic(false)
+  await key('m')
+  await checkMusic(true)
+  await click('#pause')
+  await checkMusic(false)
+  await click('[data-id="resume"]')
+  await checkMusic(true)
+  await menu()
+  await checkMusic(false)
+  console.log('Free drive, controls, cameras, audio and pause OK')
+
+  await click('#sprint')
+  await key('Enter')
+  await visible('#track')
+  assert.match(await page.textContent('#label'), /Спринт/)
+  await key('r')
+  await visible('#race')
+  if (modules) {
+    // Cross the last metre using the normal fixed-step update and test board persistence.
+    await page.evaluate(async () => {
+      const { session } = await import('./src/game/session.js')
+      const { heading } = await import('./src/world/routes.js')
+      const { stepFrame } = await import('./src/game/simulation.js')
+      Object.assign(session.player, {
+        started: true,
+        s: 2499,
+        yaw: heading(2499),
+        v: 32,
+        time: 87,
+        splits: [17, 34, 52, 70],
+      })
+      stepFrame(0.06)
+    })
+    await visible('#panel')
+    assert.match(await page.textContent('#panel'), /Финиш/)
+    const board = await page.evaluate(() => JSON.parse(localStorage.getItem('tsR32board')))
+    assert.equal(board.sprint.length, 1)
+    assert.equal(board.sprint[0].splits.length, 4)
+    await click('[data-id="menu"]')
+  } else {
+    await menu()
+  }
+  await click('#chill')
+  await click('#menuTraffic')
+  await click('#go')
+  assert.equal(await page.textContent('#label'), 'Чилл')
+  assert.equal(await attr('#roadTraffic', 'aria-checked'), 'false')
+  if (modules) assert.equal(await traffic(), 0)
+  await key('t')
+  assert.equal(await attr('#roadTraffic', 'aria-checked'), 'true')
+  if (modules) assert.ok((await traffic()) > 0)
+  await menu()
+  await click('#practice')
+  assert.equal(await page.textContent('#label'), 'Тренировка')
+  if (modules) assert.equal(await traffic(), 0)
+  await menu()
+  assert.deepEqual(errors, [])
+  console.log('Sprint, restart, chill, traffic switch and practice OK')
+} finally {
+  await browser?.close()
+  await server?.close()
+}
