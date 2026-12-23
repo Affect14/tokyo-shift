@@ -30,7 +30,7 @@ function previewEngine() {
   soundUpdate()
 }
 function updateEngine(p, gas) {
-  const { a, engine, buf } = snd
+  const { a, engine } = snd
   const playing = session.state === 'play'
   const rx = selection.rx
   const elapsed = audition ? a.currentTime - audition.start : 0
@@ -39,7 +39,7 @@ function updateEngine(p, gas) {
     (!viewing() ||
       rx !== audition.rx ||
       document.hidden ||
-      elapsed >= (snd?.voice?.previewDuration ?? 4.2))
+      elapsed >= (snd.voice?.previewDuration ?? Infinity))
   )
     stopPreview()
   const active = opts.sound && (playing || !!audition)
@@ -49,18 +49,12 @@ function updateEngine(p, gas) {
   }
   engine.gain.setTargetAtTime(active ? 1 : 0, a.currentTime, 0.02)
   if (!active) return
-  snd.voice ??= createEngine(a, engine, buf, rx, !!audition)
+  snd.voice ??= createEngine(a, engine, rx, !!audition)
   if (!snd.voice) {
     if (audition) stopPreview()
     return
   }
-  if (audition) {
-    if (snd.voice.previewDuration) return
-    // A stationary throttle blip. The preview never mutates the simulated car.
-    const u = clamp((elapsed - 0.56) / 1.62)
-    const rpm = 900 + 6450 * u * u * (3 - 2 * u) * Math.exp(-Math.max(0, elapsed - 2.27) * 2.65)
-    snd.voice.update(rpm, elapsed > 0.56 && elapsed < 2.27, 1, false)
-  } else snd.voice.update(p.rpm, gas, p.gear, opts.cockpit)
+  if (!audition) snd.voice.update(p.rpm, gas, p.gear, opts.cockpit)
 }
 
 function initSound() {

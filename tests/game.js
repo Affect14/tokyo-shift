@@ -51,12 +51,12 @@ try {
   assert.match(await page.textContent('#activeCar'), /R32/)
   await checkMusic(false)
   console.log('Ready', url)
-  if (modules) {
+  for (const rx of modules ? [false, true] : []) {
     // Render with the browser's real decoder and audio graph, independent of GPU speed.
-    const result = await page.evaluate(async () => {
+    const result = await page.evaluate(async (rx) => {
       const { createEngine } = await import('./src/audio/engine.js')
       const a = new OfflineAudioContext(1, 3 * 24000, 24000)
-      const player = createEngine(a, a.destination, null, true)
+      const player = createEngine(a, a.destination, rx)
       const changes = []
       for (let frame = 1; frame < 88; frame++) {
         const t = frame / 30
@@ -88,10 +88,10 @@ try {
         coast: rms(2.65, 2.85),
         stopped: rms(2.98, 3),
       }
-    })
+    }, rx)
     assert.ok(result.peak < 1 && result.idle > 0.01 && result.gas > result.idle)
     assert.ok(result.coast > 0.01 && result.coast < result.gas && result.stopped < 0.001)
-    console.log('RX-7 audio levels OK', result)
+    console.log(rx ? 'RX-7' : 'R32', 'audio levels OK', result)
   }
 
   await click('#garage')
@@ -109,7 +109,7 @@ try {
     if (modules) {
       const current = await page.evaluate(async () => {
         const { snd } = await import('./src/audio/mixer.js')
-        if (snd.voice?.rx && !(snd.voice.previewDuration > 6)) return null
+        if (!(snd.voice?.previewDuration > 6)) return null
         return snd.voice?.code
       })
       assert.equal(current, code)

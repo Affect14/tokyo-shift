@@ -2,7 +2,7 @@ import { clamp } from '../core/math.js'
 
 // Use the actual throttle blip in the garage. In races crank speed and load
 // must be free to change independently of the driver in the recording.
-export function createRotary(a, output, profile, samples, preview) {
+export function createSamplePlayer(a, output, profile, samples, rx, preview) {
   const sources = new Set()
   const bus = a.createGain()
   const tone = a.createBiquadFilter()
@@ -32,7 +32,7 @@ export function createRotary(a, output, profile, samples, preview) {
     bus.gain.setTargetAtTime(0, t, 0.011)
     for (const source of sources) source.stop(t + 0.07)
   }
-  const voice = { rx: true, code: profile.code, stop }
+  const voice = { rx, code: profile.code, stop }
   if (preview) {
     const { src } = play(profile.effects.rev, 1, false, start)
     return { ...voice, previewDuration: src.buffer.duration + 0.012 }
@@ -49,6 +49,9 @@ export function createRotary(a, output, profile, samples, preview) {
   }
   const drive = bank(profile.layers)
   const coast = bank(profile.coast)
+  // The R32 has a separate onboard recording with more intake and transmission noise.
+  const cabin = profile.cabin ? bank([profile.cabin])[0] : null
+  const { shiftGain, ventGain, popGain, crackleGain, spool, cut } = profile.response
   function mix(layers, rpm, volume, t) {
     let high = 1
     while (high < layers.length - 1 && rpm > layers[high].base) high++
@@ -73,15 +76,15 @@ export function createRotary(a, output, profile, samples, preview) {
     last = t
     const upshift = gearBefore > 0 && gear > gearBefore
     const lift = wasLoaded && !gas
-    if (upshift) cutUntil = t + 0.115
+    if (upshift) cutUntil = t + cut
     if ((lift || upshift) && pressure > 0.18 && t - lastEvent > 0.28) {
       // The short air release and exhaust transients run at their recorded pitch.
       const effects = profile.effects
-      play(upshift ? effects.shift : effects.vent, (upshift ? 0.52 : 0.43) * pressure, false, t)
+      play(upshift ? effects.shift : effects.vent, (upshift ? shiftGain : ventGain) * pressure, false, t)
       if (pressure > 0.72 && (upshift || rpm > 6800)) {
         play(
           upshift ? effects.pop : effects.crackle,
-          (upshift ? 0.51 : 0.39) * pressure,
+          (upshift ? popGain : crackleGain) * pressure,
           false,
           t + 0.049,
         )
@@ -93,11 +96,16 @@ export function createRotary(a, output, profile, samples, preview) {
     wasLoaded = gas
     const load = gas && t >= cutUntil
     pressure +=
-      ((load ? clamp((rpm - 2200) / 3400) : 0) - pressure) * (1 - Math.exp(-dt / (load ? 0.235 : 0.075)))
+      ((load ? clamp((rpm - 2200) / 3400) : 0) - pressure) * (1 - Math.exp(-dt / (load ? spool : 0.075)))
     const overrun = load ? 0 : clamp((rpm - 970) / 720)
     const power = clamp((rpm - 1000) / 4500)
     const volume = t < cutUntil ? 0.23 : load ? 0.69 + 0.2 * power : 0.36 + 0.12 * power
-    mix(drive, rpm, volume * (1 - overrun), t)
+    const interior = cabin && inside && load ? 0.48 * clamp((rpm - 2500) / 2300) : 0
+    if (cabin) {
+      cabin.src.playbackRate.setTargetAtTime(rpm / cabin.base, t, 0.023)
+      cabin.level.gain.setTargetAtTime(volume * interior, t, 0.042)
+    }
+    mix(drive, rpm, volume * (1 - overrun) * (1 - interior * 0.72), t)
     mix(coast, rpm, volume * overrun, t)
     tone.frequency.setTargetAtTime((inside ? 0.62 : 1) * (load ? 8200 : 5700), t, 0.045)
   }
