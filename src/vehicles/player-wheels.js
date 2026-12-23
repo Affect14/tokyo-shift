@@ -1,8 +1,12 @@
-import { PI, abs, cos, sin } from '../../core/math.js'
+import { PI, abs, cos, sin } from '../core/math.js'
 import * as T from 'three'
-import { probeTarget, showLight } from '../lighting.js'
+import { probeTarget, showLight } from './lighting.js'
 
-function fdWheel(sign) {
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+
+// One indexed mesh per wheel. The grade selects rubber, alloy, rotor, recess or hardware.
+function playerWheel(sign, skyline) {
   const xyz = [],
     finish = [],
     index = []
@@ -103,8 +107,16 @@ function fdWheel(sign) {
       (u, v) => {
         const r = 0.053 + u * 0.149,
           theta = 2 * PI * v
-        const w = 0.018 + 0.024 * (1 - u) ** 3 + 0.019 * u ** 5
+        const w = skyline
+          ? 0.023 + 0.017 * (1 - u) ** 2 + 0.011 * u ** 6
+          : 0.018 + 0.024 * (1 - u) ** 3 + 0.019 * u ** 5
         const y = w * Math.sign(cos(theta)) * abs(cos(theta)) ** 0.45
+        if (skyline) {
+          // Recessed centre, flat chamfered face and a step behind the polished lip.
+          const face = Math.sign(sin(theta)) * abs(sin(theta)) ** 0.33
+          const x = 0.079 + 0.015 * sin(u * PI * 0.79) + 0.012 * face
+          return [x, r * cos(a) - y * sin(a), r * sin(a) + y * cos(a)]
+        }
         const x =
           0.069 +
           0.017 * sin(PI * u * 0.91) +
@@ -147,7 +159,31 @@ function fdWheel(sign) {
   g.computeVertexNormals()
   return g
 }
-function fdWheelPaint() {
+function skylineCaliper(sign, front, material) {
+  // Leave clearance between the rotor face (44 mm) and the rotating spokes.
+  const pieces = []
+  function block(x, y, z, width, height, depth, bevel, grade) {
+    const part = new RoundedBoxGeometry(width, height, depth, 2, bevel)
+    part.translate(sign * x, y, z)
+    part.setAttribute('grade', new T.BufferAttribute(new Float32Array(part.attributes.position.count).fill(grade), 1))
+    pieces.push(part)
+  }
+  block(0.030, 0, 0.166, 0.060, 0.119, 0.018, 0.007, 5)
+  block(0.053, 0, 0.140, 0.016, 0.134, 0.052, 0.007, 5)
+  for (const y of [-0.039, 0.039]) {
+    block(0.060, y, 0.142, 0.009, 0.034, 0.051, 0.004, 5)
+    block(0.065, y, 0.142, 0.003, 0.009, 0.009, 0.001, 4)
+  }
+  block(0.062, 0, 0.142, 0.003, 0.034, 0.005, 0.001, 4)
+  const brake = new T.Mesh(mergeGeometries(pieces), material)
+  if (!front) {
+    brake.scale.y = 0.82
+    brake.rotation.x = PI
+  }
+  return brake
+}
+
+function playerWheelPaint(skyline) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: {
@@ -155,6 +191,7 @@ function fdWheelPaint() {
         value: probeTarget.texture,
       },
       studio: showLight,
+      skyline: { value: +skyline },
     },
     vertexShader: `attribute float grade;varying float id;varying vec3 p,n,local;
  void main(){
@@ -162,7 +199,7 @@ function fdWheelPaint() {
    vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;
    gl_Position=projectionMatrix*viewMatrix*w;
  }`,
-    fragmentShader: `varying vec3 p,n,local;varying float id;uniform samplerCube probeMap;uniform float studio;
+    fragmentShader: `varying vec3 p,n,local;varying float id;uniform samplerCube probeMap;uniform float studio,skyline;
  float sq(float x){return x*x;}
  void main(){
    float a=atan(local.z,local.y),radius=length(local.yz),x=abs(local.x);
@@ -184,11 +221,14 @@ function fdWheelPaint() {
      float tread=step(.17,fract(a*12.+x*3.))*step(.095,fract(x*23.+.39));
      c=tint*(.0038+(.009+.009*up)*lamp)*mix(.49+.51*tread,1.,land);
      c+=land*tint*(.009*rings+.004*mark)+(.027+.057*f)*env;
+   }else if(id>4.5){
+     c=vec3(.52,.018,.009)*(.42+.62*lamp+.34*up)+env*(.05+.19*f)+.10*tint*strip;
    }else if(id<1.5||id>3.5){
      float polished=step(.204,radius)+step(3.5,id);
      c=(.107+.35*up+.047*N.z)*tint*lamp+env*(.30+.54*f)+tint*strip*(.32+.34*polished);
      c+=tint*polished*.046;
      c*=.145+.55*smoothstep(.024,.104,x);
+     c*=mix(vec3(1.),vec3(.55,.59,.65),skyline*(1.-min(polished,1.)));
    }else if(id<2.5){
      c=tint*(.013+.022*lamp+.008*sin(radius*1690.))*(.68+.32*cos(2.*a))+env*.046;
      if(abs(fract(a*3.82)-.5)<.065&&abs(radius-.137)<.003)c*=.13;
@@ -201,4 +241,4 @@ function fdWheelPaint() {
   })
 }
 
-export { fdWheel, fdWheelPaint }
+export { playerWheel, playerWheelPaint, skylineCaliper }

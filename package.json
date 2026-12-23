@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node scripts/serve.js",
     "build": "node scripts/build.js",
-    "test": "node tests/physics.js && node tests/rx7.js && node tests/game.js"
+    "test": "node tests/physics.js && node tests/rx7.js && node tests/skyline-wheels.js && node tests/game.js"
   },
   "dependencies": {
     "three": "0.169.0"

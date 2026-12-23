@@ -8,7 +8,7 @@ import { carFlare, contact } from './lighting.js'
 import { paintShader } from './paint.js'
 import { fdShell } from './rx7/body.js'
 import { fdDetails } from './rx7/details.js'
-import { fdWheel, fdWheelPaint } from './rx7/wheels.js'
+import { playerWheel, playerWheelPaint, skylineCaliper } from './player-wheels.js'
 import { shellMesh } from './shell.js'
 import { wheelFinish, wheelGeometry } from './wheels.js'
 import { Batch } from '../world/batch.js'
@@ -37,8 +37,7 @@ function buildCar(i) {
   let bits = [],
     blackBits = [],
     wheels = [],
-    rim = kind === 4 ? null : wheelFinish(kind, S, own),
-    fdRim = kind === 4 ? fdWheelPaint() : null
+    rim = own ? playerWheelPaint(kind === 0) : wheelFinish(kind, S, false)
   function piece(x, y, z, w, h, d, r, rot = 0, dark = false, angle = 0) {
     let q = new RoundedBoxGeometry(w, h, d, own ? 3 : 1, r)
     q.rotateX(rot)
@@ -53,33 +52,34 @@ function buildCar(i) {
   for (let a of [-1, 1]) {
     for (let p = 0; p < 2; p++) {
       let z = getZ(S.axles[p]),
-        w = kind === 4 ? fdWheel(a) : wheelGeometry(S, a, own ? 56 : 24),
+        w = own ? playerWheel(a, kind === 0) : wheelGeometry(S, a, 24),
         x = a * (kind === 4 ? 0.737 : S.w - 0.107)
       if (own) {
-        let obj = new T.Mesh(w, kind === 4 ? fdRim : rim)
+        const obj = new T.Mesh(w, rim)
+        if (kind === 0) obj.scale.set(1.06, 0.33 / 0.316, 0.33 / 0.316)
         obj.position.set(x, kind === 4 ? 0.316 : 0.331, z)
         obj.rotation.order = 'YXZ'
         activeCar.heroWheels.push(obj)
         car.add(obj)
-        if (kind === 4) {
+        const pivot = new T.Group()
+        pivot.position.copy(obj.position)
+        pivot.scale.copy(obj.scale)
+        if (kind === 0) {
+          pivot.add(skylineCaliper(a, p === 0, rim))
+        } else {
           const caliper = new T.Mesh(
             new RoundedBoxGeometry(0.068, 0.135, 0.049, 3, 0.016),
-            new T.MeshBasicMaterial({
-              color: 0x751727,
-            }),
+            new T.MeshBasicMaterial({ color: 0x751727 }),
           )
-          const pivot = new T.Group()
-          pivot.position.copy(obj.position)
-          pivot.add(caliper)
-          car.add(pivot)
           caliper.position.set(a * 0.029, 0.017, p === 0 ? 0.139 : -0.139)
-          obj.userData.brake = pivot
-          let shadow = new T.Mesh(new T.PlaneGeometry(0.496, 0.677), contact)
-          shadow.position.set(x, 0.012, z)
-          shadow.rotation.x = -PI / 2
-          shadow.renderOrder = -1
-          car.add(shadow)
+          pivot.add(caliper)
         }
+        obj.userData.brake = pivot
+        const shadow = new T.Mesh(new T.PlaneGeometry(0.496, 0.677), contact)
+        shadow.position.set(x, 0.012, z)
+        shadow.rotation.x = -PI / 2
+        shadow.renderOrder = -1
+        car.add(pivot, shadow)
       } else wheels.push(w.translate(x, 0.331, z))
     }
     if (kind !== 4) {
