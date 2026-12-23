@@ -9,7 +9,7 @@ function buildRx7Panel(kit, pod) {
   const { soft, hard, black, steel, red, plastic } = kit
   const dial = makeDial(kit)
   // Continuous moulding above the instrument binnacle, recessed gauges.
-  const arch = (t) => 0.169 - 0.135 * t * t - 0.074 * t ** 6
+  const arch = (t) => 0.149 - 0.074 * t * t - 0.121 * t ** 6
   skin(pod, soft, 88, 24, (u, v) => {
     let t = u * 2 - 1
     return [0.264 * t, arch(t) + 0.008 - 0.081 * v * v, 0.086 - 0.39 * v - 0.043 * t * t]
@@ -31,19 +31,32 @@ function buildRx7Panel(kit, pod) {
     return [0.265 * t, arch(t) - 0.03 + 0.032 * v, 0.083 - 0.043 * t * t - 0.126 * v]
   })
   box(pod, black, 0, -0.116, -0.018, 0.492, 0.129, 0.072, 0.032)
-  const m = group(pod, -0.003, 0.009, 0.015)
-  dial(m, 0, 0.013, 0, 0.063, 'tach', 9, 5, 0.5 * PI, 2 * PI, '×1000 r/min')
-  dial(m, 0.118, -0.009, 0.003, 0.05, 'speed', 9, 4, 0.79 * PI, 2.18 * PI, 'km/h')
-  dial(m, -0.112, 0.03, 0.004, 0.032, 'boost', 2, 5, 0.772 * PI, 1.42 * PI, 'BOOST')
+  const m = group(pod, -0.003, 0.007, 0.015)
+  dial(m, 0, 0.013, 0, 0.069, 'tach', 9, 5, 0.5 * PI, 2 * PI, '×1000 r/min')
+  dial(m, 0.125, 0.002, 0.003, 0.05, 'speed', 9, 4, 0.79 * PI, 2.18 * PI, 'km/h')
+  dial(m, -0.117, 0.03, 0.004, 0.032, 'boost', 2, 5, 0.772 * PI, 1.42 * PI, 'BOOST')
   dial(m, -0.11, -0.043, 0.005, 0.032, 'temp', 2, 3, 0.78 * PI, 1.44 * PI, 'TEMP')
   dial(m, -0.181, -0.012, 0.013, 0.031, 'fuel', 2, 3, 0.78 * PI, 1.4 * PI, 'FUEL')
   for (let a of [-1, 1])
     legend(m, a < 0 ? '◀' : '▶', a * 0.081, 0.064, 0.008, 0.017, 0.01, '#8effb4', 0.16)
-  const console3 = group(activeCar.trim, -0.041, 0.817, -0.56)
-  console3.rotation.set(-0.226, 0.236, 0)
-  const fascia = finish3(0x45484d, 0.48, 0.225, 0.81)
+  const console3 = group(activeCar.trim, -0.043, 0.822, -0.537)
+  console3.rotation.set(-0.245, 0.302, 0)
+  const fascia = finish3(0x393a3c, 0.45, 0.172, 0.81)
   box(console3, soft, 0, -0.076, -0.084, 0.326, 0.468, 0.179, 0.062)
   box(console3, fascia, 0.004, -0.114, -0.013, 0.296, 0.356, 0.084, 0.041)
+  // Swept console trim continues from the instrument hood down to the tunnel.
+  for (const a of [-1, 1]) {
+    skin(console3, hard, 22, 38, (u, v) => {
+      const t = PI * (u - 0.5)
+      const w = 0.144 + 0.013 * Math.sin(v * PI) - 0.02 * v ** 4
+      return [
+        a * (w + 0.013 * Math.sin(t)),
+        0.115 - 0.428 * v,
+        0.014 + 0.021 * Math.cos(t) + 0.029 * v * v,
+      ]
+    })
+  }
+  box(console3, fascia, 0, 0.042, -0.014, 0.293, 0.171, 0.074, 0.036)
   // Oval duct with sliding adjusters, divider and horizontal vanes.
   function duct(parent, x, y, z, w, h, ang) {
     const vent = group(parent, x, y, z)
@@ -68,20 +81,20 @@ function buildRx7Panel(kit, pod) {
     box(vent, steel, 0, 0, 0.022, 0.012, h * 0.876, 0.018, 0.006)
     for (let a of [-1, 1]) box(vent, steel, a * 0.21 * w, 0, 0.029, 0.031, 0.007, 0.01, 0.003)
   }
-  duct(console3, 0, 0.104, 0.015, 0.296, 0.092, 0.098)
-  duct(activeCar.trim, -0.624, 0.902, -0.572, 0.153, 0.076, -0.1)
-  const side = group(activeCar.trim, 0.632, 0.846, -0.54)
+  duct(console3, 0, 0.107, 0.023, 0.283, 0.086, 0.098)
+  duct(activeCar.trim, -0.614, 0.885, -0.538, 0.139, 0.071, -0.1)
+  const side = group(activeCar.trim, 0.611, 0.869, -0.507)
   side.rotation.y = -0.34
-  disc(side, plastic, 0, 0, -0.038, 0.073, 0.097).scale.y = 1.48
-  disc(side, black, 0, 0, 0.012, 0.063, 0.01).scale.y = 1.43
+  disc(side, plastic, 0, 0, -0.038, 0.068, 0.085).scale.y = 1.36
+  disc(side, black, 0, 0, 0.012, 0.058, 0.012).scale.y = 1.32
   for (let i = -5; i <= 5; i++)
-    box(side, hard, 0, i * 0.014, 0.02, 0.119 * sqrt(1 - (i / 6) ** 2), 0.004, 0.012, 0.001)
+    box(side, hard, 0, i * 0.014, 0.02, 0.109 * sqrt(1 - (i / 6) ** 2), 0.004, 0.012, 0.001)
   box(side, steel, 0, 0, 0.028, 0.04, 0.008, 0.007, 0.003)
   for (let a of [-1, 1]) {
-    let x = 0.076 * a,
+    let x = 0.069 * a,
       y = 0.006 + 0.008 * a
-    disc(console3, black, x, y, 0.033, 0.048, 0.011)
-    decal(console3, x, y, 0.04, 0.098, 0.098, 256, 256, (c) => {
+    disc(console3, black, x, y, 0.033, 0.041, 0.011)
+    decal(console3, x, y, 0.04, 0.081, 0.081, 256, 256, (c) => {
       for (let j = 0; j <= 18; j++) {
         let k = PI * (0.755 + (1.49 * j) / 18)
         line(
@@ -91,20 +104,21 @@ function buildRx7Panel(kit, pod) {
           128 + cos(k) * 118,
           128 + sin(k) * 118,
           a < 0 ? (j > 8 ? '#fb4537' : '#2783ff') : '#88dfac',
-          11,
+          j % 3 ? 3 : 7,
         )
       }
     })
-    disc(console3, hard, x, y, 0.043, 0.032, 0.024)
-    ring(console3, steel, x, y, 0.054, 0.03, 0.0017)
-    box(console3, steel, x, y, 0.059, 0.014, 0.067, 0.017, 0.006).rotation.z = a * 0.426
+    disc(console3, hard, x, y, 0.043, 0.027, 0.024)
+    ring(console3, steel, x, y, 0.054, 0.025, 0.0017)
+    box(console3, steel, x, y, 0.059, 0.011, 0.048, 0.014, 0.006).rotation.z = a * 0.426
+    box(console3, steel, x, y, 0.059, 0.002, 0.045, 0.018, 0.001).rotation.z = a * 0.426
     disc(console3, hard, a * 0.021, 0.03, 0.035, 0.012, 0.013)
   }
   legend(console3, 'A/C', -0.021, 0.03, 0.042, 0.019, 0.01, '#b3ffb5')
   disc(console3, hard, 0, -0.017, 0.041, 0.019, 0.021)
   box(console3, steel, 0, -0.017, 0.052, 0.034, 0.011, 0.012, 0.004).rotation.z = 0.64
-  disc(console3, red, -0.119, -0.028, 0.034, 0.013, 0.009)
-  legend(console3, '△', -0.119, -0.028, 0.04, 0.024, 0.016, '#ffb991')
+  disc(console3, red, -0.119, -0.022, 0.034, 0.013, 0.009)
+  legend(console3, '△', -0.119, -0.022, 0.041, 0.012, 0.014, '#ffb991')
   box(console3, black, 0, -0.137, 0.034, 0.249, 0.157, 0.028, 0.008)
   for (let j = 0; j < 2; j++) {
     const y = -0.099 - 0.076 * j

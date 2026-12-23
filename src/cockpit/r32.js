@@ -55,7 +55,7 @@ function buildR32Panel(kit, pod) {
     return [x, y, 0.001 + v * (0.075 + 0.024 * sin(a) ** 2)]
   })
   for (let a of [-1, 1]) {
-    const block = group(pod, 0.216 * a, -0.007, 0.085)
+    const block = group(pod, 0.222 * a, -0.007, 0.085)
     block.rotation.z = -a * 0.45
     block.rotation.y = -a * 0.37
     box(block, soft, 0, 0, 0, 0.065, 0.158, 0.067, 0.024)
@@ -100,8 +100,8 @@ function buildR32Panel(kit, pod) {
     0.0012,
     29,
   )
-  const meters = group(pod, 0.004, 0.004, 0)
-  meters.scale.set(0.902, 0.902, 1)
+  const meters = group(pod, 0.004, 0.007, 0)
+  meters.scale.set(0.953, 0.953, 1)
   dial(meters, -0.074, 0.003, 0.003, 0.066, 'speed', 9, 4, 0.78 * PI, 2.22 * PI, 'km/h')
   dial(meters, 0.074, 0.003, 0.003, 0.066, 'tach', 10, 5, 0.78 * PI, 2.22 * PI, 'r/min')
   dial(meters, -0.16, 0.022, 0.003, 0.028, 'torque', 2, 5, 1.04 * PI, 1.96 * PI, 'FRONT')
@@ -161,12 +161,15 @@ function buildR32Panel(kit, pod) {
     for (let i = 0; i < 5; i++)
       box(parent, steel, x - 0.018 + i * 0.005, y + 0.005, z + 0.048, 0.002, 0.008, 0.002, 0)
   }
-  let stack = group(activeCar.trim, -0.043, 0.832, -0.588)
-  stack.rotation.set(-0.205, 0.127, 0)
-  box(stack, soft, 0, -0.078, -0.059, 0.282, 0.455, 0.14, 0.025)
-  box(stack, hard, 0, -0.084, 0.004, 0.247, 0.432, 0.026, 0.011)
-  air(stack, -0.054, 0.089, 0.03, 0.113, 0.068)
-  air(stack, 0.055, 0.089, 0.03, 0.113, 0.068)
+  let stack = group(activeCar.trim, -0.043, 0.83, -0.568)
+  stack.rotation.set(-0.155, 0.152, 0)
+  box(stack, soft, 0, -0.131, -0.059, 0.282, 0.352, 0.14, 0.025)
+  box(stack, hard, 0, -0.122, 0.004, 0.247, 0.348, 0.026, 0.011)
+  const vents = group(activeCar.trim, -0.058, 0.909, -0.592)
+  vents.rotation.x = -0.19
+  box(vents, rubber, 0, 0, 0.016, 0.243, 0.087, 0.025, 0.01)
+  air(vents, -0.058, 0, 0, 0.115, 0.078)
+  air(vents, 0.058, 0, 0, 0.115, 0.078)
   box(stack, steel, 0, -0.116, 0.019, 0.254, 0.311, 0.018, 0.008)
   box(stack, black, 0, -0.116, 0.024, 0.244, 0.301, 0.016, 0.006)
   for (let i = -1; i <= 1; i++)
@@ -175,7 +178,7 @@ function buildR32Panel(kit, pod) {
       i * 0.074,
       -0.009,
       0.034,
-      0.029,
+      0.032,
       ['boost', 'oilT', 'volts'][i + 1],
       2,
       5,
@@ -220,13 +223,19 @@ function buildR32Panel(kit, pod) {
   disc(outboard, hard, 0, 0, 0.018, 0.056, 0.019)
   ring(outboard, steel, 0, 0, 0.027, 0.052, 0.003)
   disc(outboard, black, 0, 0, 0.028, 0.049, 0.004)
-  for (let j = 0; j < 4; j++) {
-    let k = (PI * j) / 4
-    box(outboard, plastic, 0, 0, 0.034, 0.096, 0.0044, 0.012, 0.001).rotation.z = k
+  for (let j = -3; j <= 3; j++) {
+    const w = 2 * Math.sqrt(0.048 ** 2 - (j * 0.012) ** 2)
+    box(outboard, plastic, 0, j * 0.012, 0.036, w, 0.004, 0.014, 0.001, -0.23)
   }
-  disc(outboard, steel, 0, 0, 0.041, 0.013, 0.011)
-  disc(outboard, soft, 0, 0, 0.047, 0.01, 0.004)
-  air(activeCar.trim, -0.623, 0.919, -0.607, 0.121, 0.064)
+  box(outboard, steel, 0, 0, 0.044, 0.028, 0.007, 0.01, 0.003)
+  air(activeCar.trim, -0.623, 0.915, -0.588, 0.132, 0.079)
+  box(stack, rubber, 0, -0.045, 0.034, 0.239, 0.006, 0.007, 0.002)
+  box(stack, rubber, 0, 0.033, 0.034, 0.239, 0.007, 0.007, 0.002)
+  for (const a of [-1, 1]) {
+    box(stack, soft, 0.131 * a, -0.12, 0.014, 0.013, 0.35, 0.033, 0.005)
+    box(stack, steel, 0.125 * a, -0.12, 0.031, 0.002, 0.342, 0.003, 0.001)
+  }
+  legend(activeCar.trim, 'S K Y L I N E', -0.301, 0.868, -0.564, 0.105, 0.015, '#9b9d9f', 0.42)
 }
 
 export { buildR32Panel }

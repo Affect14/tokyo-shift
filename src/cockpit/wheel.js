@@ -10,8 +10,8 @@ function buildWheel(kit) {
   const { leather, soft, hard, rubber, seam, chrome, steel, plastic } = kit
 
   // A raked steering column, sculpted rim and padded three-spoke hub.
-  const column = group(activeCar.trim, 0.33, selection.rx ? 0.871 : 0.909, selection.rx ? -0.432 : -0.47)
-  column.rotation.x = -0.308
+  const column = group(activeCar.trim, 0.33, selection.rx ? 0.893 : 0.906, selection.rx ? -0.432 : -0.47)
+  column.rotation.x = selection.rx ? -0.285 : -0.341
   column.add(activeCar.wheel3)
   box(column, plastic, 0, -0.052, -0.066, 0.118, 0.074, 0.145, 0.033)
   disc(column, hard, 0, 0, -0.043, 0.036, 0.081)
@@ -38,22 +38,29 @@ function buildWheel(kit) {
     let a = u * 2 * PI,
       b = v * PI * 2,
       palm = Math.exp(-(((sin(a) - 0.29) / 0.182) ** 2))
-    let R = 0.172 - 0.002 * palm + (0.015 + 0.004 * palm) * cos(b)
+    let R =
+      (selection.rx ? 0.17 : 0.172) -
+      0.002 * palm +
+      ((selection.rx ? 0.016 : 0.014) + 0.004 * palm) * cos(b)
     return [R * cos(a), R * sin(a), 0.0177 * sin(b) + 0.003 * palm]
   })
-  ring(activeCar.wheel3, soft, 0, 0, 0.008, 0.158, 0.0013)
+  ring(activeCar.wheel3, soft, 0, 0, 0.008, selection.rx ? 0.155 : 0.159, 0.0013)
   for (let i = 0; i < 122; i++) {
     const a = (i / 122) * PI * 2
-    const p = (j, r, z) => [cos(a + j) * r, sin(a + j) * r, z]
+    const p = (j, r, z) => [
+      cos(a + j) * (r - (selection.rx ? 0.003 : 0)),
+      sin(a + j) * (r - (selection.rx ? 0.003 : 0)),
+      z,
+    ]
     rod(
       activeCar.wheel3,
       seam,
       [p(0, 0.159, 0.0095), p(0.011, 0.16, 0.0107), p(0.025, 0.161, 0.0121)],
-      0.00052,
+      0.00084,
       3,
     )
   }
-  const wheelHide = finish3(0x22232a, 0.454, 0.19, 0.72)
+  const wheelHide = finish3(selection.rx ? 0x292a2c : 0x343539, 0.41, 0.155, 0.84)
   const spoke = (a, half, rootWidth, zLift) => {
     skin(activeCar.wheel3, wheelHide, 33, 28, (u, v) => {
       const dist = 0.023 + 0.143 * u,
@@ -69,9 +76,9 @@ function buildWheel(kit) {
     })
   }
   if (selection.rx) {
-    spoke(0.01, 0.025, 0.036, 0)
-    spoke(PI - 0.01, 0.025, 0.036, 0)
-    spoke(-PI / 2, 0.027, 0.039, 0.001)
+    spoke(-0.042, 0.032, 0.009, 0)
+    spoke(PI + 0.042, 0.032, 0.009, 0)
+    spoke(-PI / 2, 0.033, 0.013, 0.001)
     const outline = new T.CatmullRomCurve3(
       [
         [0, 0.062],
@@ -93,9 +100,20 @@ function buildWheel(kit) {
     )
     skin(activeCar.wheel3, wheelHide, 150, 44, (u, v) => {
       let p = outline.getPoint(u),
-        r = 0.046 + 0.954 * sin(PI * v * 0.5)
-      return [p.x * r, p.y * r, 0.048 - 0.044 * v ** 3]
+        r = 0.003 + 0.997 * sin(PI * v * 0.5)
+      return [p.x * r * 1.07, p.y * r * 1.015, 0.048 - 0.044 * v ** 3]
     })
+    rod(
+      activeCar.wheel3,
+      rubber,
+      outline
+        .getPoints(72)
+        .slice(0, -1)
+        .map((p) => [p.x * 1.04, p.y * 0.987, 0.022]),
+      0.0016,
+      80,
+      true,
+    )
     disc(activeCar.wheel3, plastic, 0, 0.006, 0.048, 0.036, 0.005)
     ring(activeCar.wheel3, leather, 0, 0.006, 0.05, 0.035, 0.0023)
     disc(activeCar.wheel3, soft, 0, 0.006, 0.051, 0.019, 0.004)
@@ -120,9 +138,15 @@ function buildWheel(kit) {
     )
     legend(activeCar.wheel3, 'SRS AIRBAG', 0, -0.061, 0.044, 0.044, 0.008, '#3b3d42', 0.37)
   } else {
-    spoke(0.017, 0.018, 0.021, 0.001)
-    spoke(PI - 0.017, 0.018, 0.021, 0.001)
+    spoke(-0.026, 0.021, 0.021, 0.001)
+    spoke(PI + 0.026, 0.021, 0.021, 0.001)
     spoke(-PI / 2, 0.016, 0.028, 0)
+    for (const a of [-1, 1]) {
+      box(activeCar.wheel3, rubber, 0.102 * a, -0.002, 0.017, 0.049, 0.026, 0.006, 0.003)
+      box(activeCar.wheel3, hard, 0.102 * a, -0.002, 0.021, 0.043, 0.021, 0.005, 0.002)
+      for (let j = -2; j <= 2; j++)
+        box(activeCar.wheel3, steel, (0.103 + j * 0.005) * a, -0.002, 0.024, 0.001, 0.01, 0.001, 0)
+    }
     skin(activeCar.wheel3, wheelHide, 100, 24, (u, v) => {
       let a = u * 2 * PI,
         k = 0.071 + 0.008 * Math.cos(3 * a - PI * 0.5)
@@ -133,7 +157,7 @@ function buildWheel(kit) {
     ring(activeCar.wheel3, rubber, 0, 0, 0.042, 0.0345, 0.0029)
     ring(activeCar.wheel3, steel, 0, 0, 0.044, 0.0323, 0.0012)
     disc(activeCar.wheel3, wheelHide, 0, 0, 0.042, 0.0318, 0.006)
-    const badge = finish3(0x41424a, 0.58, 0.36, 0.15)
+    const badge = finish3(0x818284, 0.58, 0.36, 0.15)
     // Embossed, monochrome lettering on the circular horn pad.
     function stamp(outline, hole) {
       const shape = new T.Shape()

@@ -18,6 +18,7 @@ function driveCabin(p, aspect, menu) {
     insideTube = q > 900 && q < 1300
   const tunnel = clamp(min(q - 893, 1307 - q) / 14),
     bay = clamp(min(q - 1470, 2100 - q) / 50)
+  u.studio.value = +viewing()
   u.passPhase.value = s * 0.149
   u.tunnel.value = tunnel
   u.wetness.value = opts.rain ? 1 - tunnel : 0

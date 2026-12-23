@@ -1,4 +1,4 @@
-import { buildDashboard } from './dashboard.js'
+import { buildFloor, skylineDash, rotaryDash } from './dashboard.js'
 import { buildHood } from './hood.js'
 import { cabinUniforms, finish3 } from './materials.js'
 import { group, mesh } from './primitives.js'
@@ -28,18 +28,18 @@ function prepareDash() {
   grain.wrapS = grain.wrapT = T.RepeatWrapping
   cabinUniforms.grainMap.value = grain
   cabinUniforms.skyCube.value = probeTarget.texture
-  const vinyl = finish3(0x282731, 0.29, 0.098, 1),
-    leather = finish3(0x23222a, 0.36, 0.13, 1.28),
-    soft = finish3(0x191b21, 0.24, 0.065, 0.66)
-  const hard = finish3(0x1b1b20, 0.58, 0.18, 0.23),
+  const vinyl = finish3(selection.rx ? 0x333237 : 0x45464a, 0.27, 0.083, 1),
+    leather = finish3(selection.rx ? 0x292a2b : 0x323234, 0.39, 0.14, 1.28),
+    soft = finish3(selection.rx ? 0x212327 : 0x2d3034, 0.24, 0.065, 0.66)
+  const hard = finish3(0x29292c, 0.54, 0.18, 0.23),
     rubber = finish3(0x111016, 0.14, 0.026, 0.55),
     black = finish3(0x09090c, 0.12, 0.013)
-  const seam = finish3(0x4a4247, 0.35, 0.08, 0.28),
+  const seam = finish3(selection.rx ? 0x823933 : 0x68676a, 0.35, 0.08, 0.28),
     chrome = finish3(0x8e979e, 0.83, 0.68),
     steel = finish3(0x403f46, 0.64, 0.27)
   const red = finish3(0x682025, 0.37, 0.11, 0.48),
     body = finish3(0x1a2030, 0.94, 0.71, 0.08, 1)
-  const plastic = finish3(0x141720, 0.24, 0.082, 0.56),
+  const plastic = finish3(0x222528, 0.24, 0.082, 0.56),
     white = finish3(0xcfd1d2, 0.73, 0.4)
   const flat = (col, intensity = 1) =>
     new T.MeshBasicMaterial({
@@ -67,7 +67,9 @@ function prepareDash() {
   }
   cockpit.add(activeCar.trim, activeCar.bonnet)
   buildHood(kit)
-  buildDashboard(kit)
+  buildFloor(kit)
+  if (selection.rx) rotaryDash(kit)
+  else skylineDash(kit)
   const pod = group(activeCar.trim, 0.33, selection.rx ? 0.916 : 0.92, selection.rx ? -0.59 : -0.648)
   pod.rotation.x = -0.079
   if (selection.rx) buildRx7Panel(kit, pod)

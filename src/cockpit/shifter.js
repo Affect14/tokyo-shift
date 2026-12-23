@@ -1,20 +1,34 @@
 import { box, decal, disc, group, rod, skin } from './primitives.js'
 import { label, line } from '../core/canvas.js'
 import { PI, abs, cos, sin } from '../core/math.js'
+import { selection } from '../vehicles/selection.js'
 import { activeCar } from '../vehicles/active.js'
 
 function buildShifter(kit) {
   const { leather, soft, hard, rubber, seam, steel, plastic } = kit
 
   // Centre tunnel, stitched leather shift boot and five-speed knob.
-  box(activeCar.trim, soft, -0.011, 0.353, -0.084, 0.319, 0.161, 0.873, 0.049)
-  box(activeCar.trim, plastic, -0.014, 0.448, -0.499, 0.303, 0.167, 0.206, 0.03, -0.546)
-  box(activeCar.trim, hard, -0.023, 0.516, -0.447, 0.239, 0.023, 0.077, 0.009, -0.61)
-  box(activeCar.trim, rubber, -0.023, 0.526, -0.433, 0.198, 0.013, 0.046, 0.006, -0.61)
-  box(activeCar.trim, steel, -0.023, 0.539, -0.438, 0.101, 0.006, 0.008, 0.003, -0.61)
-  box(activeCar.trim, rubber, -0.02, 0.443, -0.29, 0.218, 0.019, 0.24, 0.009)
-  box(activeCar.trim, hard, -0.02, 0.451, -0.29, 0.201, 0.015, 0.227, 0.006)
-  const shift = group(activeCar.trim, -0.025, 0.456, -0.29)
+  if (selection.rx) {
+    // Tall, rounded transmission spine with a flared radio surround.
+    skin(activeCar.trim, soft, 48, 36, (u, v) => {
+      const t = (u - 0.5) * PI
+      const w = 0.158 + 0.029 * (1 - v) ** 3
+      const crown = Math.pow(Math.max(0, cos(t)), 0.53)
+      return [-0.015 + w * sin(t), 0.265 + (0.236 + 0.11 * (1 - v) ** 6) * crown, -0.584 + v * 1.04]
+    })
+    disc(activeCar.trim, hard, -0.026, 0.509, -0.288, 0.115, 0.025).rotation.x = -PI / 2
+    disc(activeCar.trim, rubber, -0.026, 0.524, -0.288, 0.107, 0.008).rotation.x = -PI / 2
+  } else {
+    box(activeCar.trim, soft, -0.011, 0.353, -0.084, 0.319, 0.161, 0.873, 0.049)
+    box(activeCar.trim, plastic, -0.014, 0.448, -0.499, 0.303, 0.167, 0.206, 0.03, -0.546)
+    box(activeCar.trim, hard, -0.023, 0.516, -0.447, 0.239, 0.023, 0.077, 0.009, -0.61)
+    box(activeCar.trim, rubber, -0.023, 0.526, -0.433, 0.198, 0.013, 0.046, 0.006, -0.61)
+    box(activeCar.trim, steel, -0.023, 0.539, -0.438, 0.101, 0.006, 0.008, 0.003, -0.61)
+    box(activeCar.trim, rubber, -0.02, 0.443, -0.29, 0.218, 0.019, 0.24, 0.009)
+    box(activeCar.trim, hard, -0.02, 0.451, -0.29, 0.201, 0.015, 0.227, 0.006)
+  }
+  const shift = group(activeCar.trim, -0.025, selection.rx ? 0.528 : 0.456, -0.29)
+  if (selection.rx) shift.scale.y = 0.82
   const boot = (a, v) => {
     const w = 0.018 + 0.073 * (1 - v) ** 1.39 + 0.005 * sin(v * PI * 7 + sin(5 * a))
     const h = (x) => Math.sign(x) * abs(x) ** (0.49 + 0.51 * v)
