@@ -122,6 +122,17 @@ try {
   await click('[data-color="5"]')
   await click('[data-view="2"]')
   assert.equal(await attr('[data-view="2"]', 'aria-pressed'), 'true')
+  if (modules) {
+    for (const model of [1, 0]) {
+      await click('[data-model="' + model + '"]')
+      await page.waitForFunction(async () => {
+        const { gfx } = await import('./src/render/context.js')
+        const { eye } = await import('./src/cockpit/rig.js')
+        return gfx.cam.fov === eye.fov && !gfx.cam.view?.enabled &&
+          Math.abs(gfx.cam.rotation.x - eye.rotation.x) < 0.05
+      })
+    }
+  }
   await click('[data-model="0"]')
   assert.equal(await attr('[data-color="0"]', 'aria-pressed'), 'true')
   await click('[data-view="1"]')

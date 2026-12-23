@@ -115,7 +115,7 @@ function driveCabin(p, aspect, menu) {
   )
   if (viewing()) {
     eye.position.set(0.298, 1.217, 0.169)
-    eye.rotation.set(-0.393, 0.121, 0, 'YXZ')
+    eye.rotation.set(-0.19, 0.121, 0, 'YXZ')
   }
   eye.aspect = aspect
   const horizontal = opts.cockpit

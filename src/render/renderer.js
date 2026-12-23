@@ -1,7 +1,7 @@
 import { followCar } from '../camera/chase.js'
 import { viewSample } from '../camera/motion.js'
 import { clipGlass, driveCabin } from '../cockpit/animate.js'
-import { rearMap } from '../cockpit/rig.js'
+import { eye, rearMap } from '../cockpit/rig.js'
 import { circle, line } from '../core/canvas.js'
 import { ctx, inside } from '../core/dom.js'
 import { PI, abs, clamp, cos, floor, max, min, round, sin } from '../core/math.js'
@@ -113,6 +113,23 @@ function renderFrame() {
   gfx.cam.aspect = aspect
   gfx.cam.updateProjectionMatrix()
   if (opts.cockpit || opts.hood) driveCabin(p, aspect, menu)
+  if (viewing() && opts.cockpit) {
+    // The cabin renders separately. Transform its local eye into the parked car's
+    // world pose so the street and dashboard share one horizon and projection.
+    const grade = (elev(s + 1) - elev(s - 1)) * 0.5 * cos(p.yaw)
+    gfx.cam.position.set(...pt(x, selection.rx ? 0.009 : 0.02, s))
+    gfx.cam.rotation.set(grade, -p.yaw, 0, 'YXZ')
+    gfx.cam.translateX(eye.position.x)
+    gfx.cam.translateY(eye.position.y)
+    gfx.cam.translateZ(eye.position.z)
+    gfx.cam.quaternion.multiply(eye.quaternion)
+    gfx.cam.fov = eye.fov
+    gfx.cam.updateProjectionMatrix()
+    height = gfx.cam.position.y - elev(-gfx.cam.position.z)
+    yaw = -gfx.cam.rotation.y
+    pitch = gfx.cam.rotation.x
+    roll = gfx.cam.rotation.z
+  }
   gfx.roadMat.uniforms.reflectivity.value = 0
   updateLighting(p)
   drawSpray(p)
