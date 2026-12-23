@@ -18,10 +18,25 @@ const rotary = {
   layout: 'RWD',
   detail: '2 ротора',
   layers: [
-    ['./assets/engines/13b-low.wav', 1200],
-    ['./assets/engines/13b-mid.wav', 2400],
+    ['./assets/engines/13b-idle.wav', 900],
+    ['./assets/engines/13b-low.wav', 1500],
+    ['./assets/engines/13b-mid.wav', 2880],
+    ['./assets/engines/13b-pull.wav', 4500],
     ['./assets/engines/13b-high.wav', 6000],
+    ['./assets/engines/13b-red.wav', 8000],
   ],
+  coast: [
+    ['./assets/engines/13b-coast-low.wav', 1800],
+    ['./assets/engines/13b-coast-mid.wav', 3600],
+    ['./assets/engines/13b-coast-high.wav', 6000],
+  ],
+  effects: {
+    vent: './assets/engines/13b-vent.wav',
+    shift: './assets/engines/13b-shift.wav',
+    pop: './assets/engines/13b-pop.wav',
+    crackle: './assets/engines/13b-crackle.wav',
+    rev: './assets/engines/13b-rev.wav',
+  },
 }
 
 export const powertrain = (rx) => (rx ? rotary : rb26)

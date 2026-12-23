@@ -51,6 +51,48 @@ try {
   assert.match(await page.textContent('#activeCar'), /R32/)
   await checkMusic(false)
   console.log('Ready', url)
+  if (modules) {
+    // Render with the browser's real decoder and audio graph, independent of GPU speed.
+    const result = await page.evaluate(async () => {
+      const { createEngine } = await import('./src/audio/engine.js')
+      const a = new OfflineAudioContext(1, 3 * 24000, 24000)
+      const player = createEngine(a, a.destination, null, true)
+      const changes = []
+      for (let frame = 1; frame < 88; frame++) {
+        const t = frame / 30
+        changes.push(
+          a.suspend(t).then(() => {
+            if (frame === 87) player.stop()
+            else
+              player.update(
+                t < 0.4 ? 900 : t < 1.4 ? 7800 : 7100,
+                t >= 0.4 && t < 2.2,
+                t < 1.4 ? 1 : 2,
+                false,
+              )
+            return a.resume()
+          }),
+        )
+      }
+      const rendered = await a.startRendering()
+      await Promise.all(changes)
+      const samples = rendered.getChannelData(0)
+      function rms(start, end) {
+        const slice = samples.slice(start * 24000, end * 24000)
+        return Math.sqrt(slice.reduce((sum, v) => sum + v * v, 0) / slice.length)
+      }
+      return {
+        peak: samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0),
+        idle: rms(0.1, 0.35),
+        gas: rms(0.9, 1.3),
+        coast: rms(2.65, 2.85),
+        stopped: rms(2.98, 3),
+      }
+    })
+    assert.ok(result.peak < 1 && result.idle > 0.01 && result.gas > result.idle)
+    assert.ok(result.coast > 0.01 && result.coast < result.gas && result.stopped < 0.001)
+    console.log('RX-7 audio levels OK', result)
+  }
 
   await click('#garage')
   for (const [model, code, layout, drive] of [
@@ -67,6 +109,7 @@ try {
     if (modules) {
       const current = await page.evaluate(async () => {
         const { snd } = await import('./src/audio/mixer.js')
+        if (snd.voice?.rx && !(snd.voice.previewDuration > 6)) return null
         return snd.voice?.code
       })
       assert.equal(current, code)
