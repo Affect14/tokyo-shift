@@ -152,4 +152,29 @@ const finishes = [
   0x626677,
 ]
 
-export { finishes, shells, vehicleKind }
+// BNR32 dimensions in metres. Traffic keeps its original atlas coordinates.
+const skyline = {
+  ...shells[0], w: 0.8775, h: 1.34,
+  axles: [348, 348 + 2.615 * 1448 / 4.545, 108],
+  sections: [
+    ...shells[0].sections.slice(0, 14),
+    [192, 245, 1461, 0.969, 683, 679],
+    [171, 395, 1449, 0.957, 658, 653],
+    [164, 486, 1441, 0.947, 639, 644],
+    [158, 517, 1395, 0.937, 637, 640],
+    [155, 529, 1253, 0.928, 635, 638],
+    [143, 554, 1216, 0.909, 623, 628],
+    [109, 608, 1152, 0.875, 588, 594],
+    [69, 676, 1076, 0.834, 548, 551],
+    [48, 716, 1031, 0.806, 525, 530],
+    [39, 738, 1007, 0.788, 515, 520],
+    [33, 761, 984, 0.753, 509, 514],
+    [29, 793, 951, 0.683, 505, 510],
+    [26, 852, 894, 0.015, 503, 503],
+  ],
+}
+function carShell(i) {
+  return i === 10 && vehicleKind[i] === 0 ? skyline : shells[vehicleKind[i]]
+}
+
+export { carShell, finishes, shells, vehicleKind }

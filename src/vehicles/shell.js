@@ -2,8 +2,8 @@ import { PI, abs, clamp, cos, min, mix, sin } from '../core/math.js'
 import * as T from 'three'
 import { shells } from './catalog.js'
 
-function shellMesh(kind, material) {
-  const S = shells[kind],
+function shellMesh(kind, material, S = shells[kind]) {
+  const r32 = kind === 0 && S !== shells[0],
     [start, end, floorY, roof] = S.side,
     scale = S.len / (end - start),
     toZ = (x) => (x - (start + end) * 0.5) * scale
@@ -33,6 +33,14 @@ function shellMesh(kind, material) {
           0.017 * Math.exp(-((h - 0.46) ** 2) * 36)) *
         phase(sy, S.belt - 12, S.belt + 23)
       let y = h + (1 - t * t) * (0.02 + 0.011 * glass) * phase(h, 0.26, 0.85)
+      if (r32) {
+        // Pressed wheel lips, straight shoulder and a shallow crease down each side of the bonnet.
+        flare = 0.015 * Math.exp(-((radius - 0.374) ** 2) * 1500)
+          + 0.009 * Math.exp(-((h - 0.79) ** 2) * 2600)
+          - 0.008 * Math.exp(-((h - 0.49) ** 2) * 1900)
+        if (face === -1) y += phase(h, 0.71, 0.78) * phase(h, 0.94, 0.88)
+          * 0.016 * (1 - Math.tanh((t - 0.53) * 32))
+      }
       let X = x * (width + flare)
       P.push(X, y, sideZ)
       let [cx, rw, fx, fw] = S.ends

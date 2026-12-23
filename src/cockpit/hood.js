@@ -16,7 +16,7 @@ function buildHood(kit) {
         0.926 -
           0.17 * d -
           0.09 * d * d +
-          0.076 * Math.exp(-(((k - 0.66) / 0.159) ** 2)) +
+          0.055 * Math.exp(-(((k - 0.635) / 0.215) ** 2)) +
           0.016 * Math.exp(-((x / 0.29) ** 2)),
         -0.961 - 1.566 * d + 0.174 * x * x,
       ]
@@ -30,6 +30,24 @@ function buildHood(kit) {
         0.013 * (1 - Math.tanh((k - 0.44 + 0.093 * d) * 82)) * 0.5,
       -0.955 - 1.719 * d + 0.066 * x * x,
     ]
+  }
+  // Attach the painted lids to the actual FD fender profile at the rear hinge.
+  function raisedLamp(side) {
+    const point = (u, v, drop = 0) => {
+      const x = side * (0.567 + (u - 0.5) * 0.296)
+      const z = -2.045 - 0.366 * v + 0.009 * (2 * u - 1) ** 6 * v
+      const surface = hood(x, (2.045 - 0.961 + 0.174 * x * x) / 1.566)[1]
+      const top = surface + 0.005 + (0.894 - surface) * v + 0.004 * Math.sin(Math.PI * u)
+      return [x, top - drop, z]
+    }
+    const panel = (material, fn) => skin(activeCar.bonnet, material, 28, 12, fn)
+    panel(body, (u, v) => point(u, v))
+    for (const edge of [0, 1]) {
+      panel(body, (v, t) => point(edge, v, t * 0.014))
+      panel(hard, (v, t) => point(edge * 0.976 + 0.012, v, 0.012 + t * 0.23))
+      panel(hard, (u, t) => point(u, edge, t * 0.23))
+    }
+    rod(activeCar.bonnet, rubber, Array.from({length: 17}, (_, i) => point(i / 16, 0)), 0.003, 20)
   }
   skin(activeCar.bonnet, body, 108, 32, (u, v) => hood((u - 0.5) * (1.742 - 0.047 * v), v))
   if (selection.rx) {
@@ -48,14 +66,10 @@ function buildHood(kit) {
       {
         length: 25,
       },
-      (_, i) => hood(a * ((selection.rx ? 0.534 : 0.713) - (0.033 * i) / 24), i / 24),
+      (_, i) => hood(a * ((selection.rx ? 0.534 : 0.713) - (0.033 * i) / 24), (i / 24) * (selection.rx ? 0.719 : 1)),
     )
     rod(activeCar.bonnet, rubber, edge, 0.003, 26)
-    if (selection.rx) {
-      box(activeCar.bonnet, hard, a * 0.57, 0.791, -2.226, 0.292, 0.191, 0.326, 0.047, 0.31)
-      box(activeCar.bonnet, body, a * 0.57, 0.884, -2.255, 0.299, 0.034, 0.362, 0.016, 0.31)
-      box(activeCar.bonnet, rubber, a * 0.57, 0.922, -2.417, 0.28, 0.014, 0.018, 0.006, 0.31)
-    }
+    if (selection.rx) raisedLamp(a)
     box(activeCar.bonnet, hard, a * 0.349, 0.941, -1.318, 0.038, 0.014, 0.025, 0.006)
   }
   box(activeCar.bonnet, rubber, 0, 0.922, -0.972, 1.68, 0.037, 0.103, 0.015)
