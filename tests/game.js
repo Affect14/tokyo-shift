@@ -53,7 +53,29 @@ try {
   console.log('Ready', url)
 
   await click('#garage')
-  await click('[data-model="1"]')
+  for (const [model, code, layout, drive] of [
+    [0, 'RB26DETT', 'AWD', 'Полный привод'],
+    [1, '13B-REW', 'RWD', 'Задний привод'],
+  ]) {
+    await click('[data-model="' + model + '"]')
+    assert.equal(await attr('#listen', 'aria-pressed'), 'false')
+    assert.equal(await page.textContent('#engineCode'), code)
+    assert.equal(await page.textContent('#layout'), layout)
+    assert.equal(await page.textContent('#drive'), drive)
+    await click('#listen')
+    assert.equal(await attr('#listen', 'aria-pressed'), 'true')
+    if (modules) {
+      const current = await page.evaluate(async () => {
+        const { snd } = await import('./src/audio/mixer.js')
+        return snd.voice?.code
+      })
+      assert.equal(current, code)
+    }
+    await checkMusic(false)
+  }
+  await click('#listen')
+  assert.equal(await attr('#listen', 'aria-pressed'), 'false')
+  console.log('Both engines, garage preview and drivetrain labels OK')
   await click('[data-color="5"]')
   await click('[data-view="2"]')
   assert.equal(await attr('[data-view="2"]', 'aria-pressed'), 'true')
@@ -105,6 +127,7 @@ try {
         snd.a.state === 'running' &&
         Math.abs(snd.motor.gain.value - 0.21) < 0.01 &&
         Math.abs(snd.ambient.gain.value - 0.18) < 0.01 &&
+        snd.voice?.code === '13B-REW' &&
         snd.engine.gain.value > 0 &&
         snd.wind.g.gain.value > 0
       )
@@ -131,6 +154,8 @@ try {
   await checkMusic(true)
   await click('#pause')
   await checkMusic(false)
+  if (modules)
+    assert.ok(await page.evaluate(async () => !(await import('./src/audio/mixer.js')).snd.voice))
   await click('[data-id="resume"]')
   await checkMusic(true)
   await menu()

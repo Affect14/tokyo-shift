@@ -107,6 +107,14 @@
         <button id="ready">Готово ✓</button>
       </header>
       <div id="spin" aria-label="Вращайте машину перетаскиванием" title="Потяните, чтобы повернуть"></div>
+      <div id="powertrain" aria-live="polite">
+        <div><b id="engineCode"></b><span id="engineType"></span></div>
+        <div><b id="layout"></b><span id="drive"></span></div>
+        <button id="listen" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4" /></svg>
+          <span id="listenText">Послушать</span>
+        </button>
+      </div>
       <footer>
         <div id="models">
           <div class="micro">Выбор машины</div>

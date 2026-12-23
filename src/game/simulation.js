@@ -1,4 +1,3 @@
-import { whoosh } from '../audio/mixer.js'
 import { resetView, savePose, viewTick } from '../camera/motion.js'
 import { abs, approach, clamp, floor, max } from '../core/math.js'
 import { opts } from '../core/options.js'
@@ -115,9 +114,7 @@ function tick(dt) {
   p.speed = Math.hypot(p.v, p.lat)
   let speed = abs(p.v)
   p.top = max(p.top, p.speed * 3.6)
-  let old = p.gear
   p.gear = p.v < -0.3 ? 'R' : 1 + [63, 109, 161, 215].filter((n) => p.v * 3.6 > n).length
-  if (p.gear > old) whoosh(2, 26, true)
   p.rpm = approach(
     p.rpm,
     clamp(

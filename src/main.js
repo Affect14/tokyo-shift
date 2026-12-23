@@ -1,3 +1,4 @@
+import { loadEngines } from './audio/engine.js'
 import { $ } from './core/dom.js'
 import { startLoop } from './game/loop.js'
 import { reset } from './game/simulation.js'
@@ -32,7 +33,12 @@ async function init() {
   gfx.scene.fog = new T.FogExp2(0x182338, 0.0067)
   gfx.cam = new T.PerspectiveCamera(55, 1, 0.085, 990)
   gfx.rear = new T.PerspectiveCamera(35, 4.92, 0.22, 410)
-  await loadArt()
+  await Promise.all([
+    loadArt(),
+    loadEngines().catch((error) => {
+      console.warn('Не удалось загрузить звук двигателя', error)
+    }),
+  ])
   makeAtlas()
   makeSky()
   makeDistrictMaterial()

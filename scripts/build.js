@@ -41,7 +41,9 @@ function inlineCss(_, file) {
   return '<style>\n' + css + '\n</style>'
 }
 
-const js = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')
+const js = bundle.outputFiles[0].text
+  .replace(/\.\/(assets\/engines\/[\w-]+\.wav)/g, (_, file) => embed(file, 'audio/wav'))
+  .replaceAll('</script', '<\\/script')
 const html = read('index.html')
   .replace(/<link\s+rel="stylesheet"\s+href="\.\/(styles\/[\w-]+\.css)"\s*\/?>/g, inlineCss)
   .replace(/src="\.\/(assets\/\w+\.png)"/g, (_, file) => 'src="' + embed(file, 'image/png') + '"')

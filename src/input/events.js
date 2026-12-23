@@ -2,6 +2,7 @@ import {
   initSound,
   mixLevels,
   musicIcon,
+  stopPreview,
   soundIcon,
   syncMusic,
   toggleMusic,
@@ -232,7 +233,10 @@ function boot() {
   window.addEventListener('resize', resize)
   window.addEventListener('blur', pause)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause()
+    if (document.hidden) {
+      stopPreview()
+      pause()
+    }
   })
   const retryMusic = () => {
     if (trackPending && session.state === 'play') {

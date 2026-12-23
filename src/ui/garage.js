@@ -1,3 +1,6 @@
+import { powertrain } from '../vehicles/powertrain.js'
+import { opts } from '../core/options.js'
+import { previewEngine, stopPreview } from '../audio/mixer.js'
 import { $ } from '../core/dom.js'
 import { clamp } from '../core/math.js'
 import { write } from '../core/storage.js'
@@ -6,6 +9,17 @@ import { exterior, paints, palette, selection } from '../vehicles/selection.js'
 
 function applyFinish() {
   const [name, hex] = palette[paints[+selection.rx]]
+  const specs = powertrain(selection.rx)
+  $('engineCode').textContent = specs.code
+  $('engineType').textContent = specs.detail
+  $('drive').textContent = specs.drive
+  $('layout').textContent = specs.layout
+  const muted = !opts.sound || !opts.vol || !opts.engineVol
+  $('listen').disabled = muted
+  $('listenText').textContent = muted ? 'Звук выкл.' : 'Послушать'
+  $('listen').title = muted
+    ? 'Включите звук и громкость двигателя в настройках'
+    : 'Послушать двигатель ' + specs.code
   paintCar(hex)
   $('activeCar').textContent = selection.rx ? 'MAZDA RX-7  /  FD3S' : 'SKYLINE GT-R  /  R32'
   $('garage').style.setProperty('--coat', hex)
@@ -55,9 +69,12 @@ function setupGarage() {
   }
   spin.onlostpointercapture = () => (grip = null)
   $('showroom').onclick = (e) => {
+    if (e.target.closest('#listen')) return previewEngine()
+    if (e.target.closest('#ready')) stopPreview()
     let d = e.target.closest('button')?.dataset
     if (!d) return
     if (d.model !== undefined) {
+      if (selection.rx !== !!+d.model) stopPreview()
       selection.rx = !!+d.model
       selectCar()
     }

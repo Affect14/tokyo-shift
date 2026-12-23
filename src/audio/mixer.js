@@ -5,8 +5,56 @@ import { write } from '../core/storage.js'
 import { session } from '../game/session.js'
 import { controls } from '../input/state.js'
 import { announce } from '../ui/notices.js'
+import { selection, viewing } from '../vehicles/selection.js'
+import { createEngine } from './engine.js'
 
-let snd
+let snd, audition
+function stopPreview() {
+  if (audition && snd?.voice) {
+    snd.voice.stop()
+    snd.voice = null
+  }
+  audition = null
+  $('listen').setAttribute('aria-pressed', 'false')
+}
+function previewEngine() {
+  if (audition) {
+    stopPreview()
+    return
+  }
+  if (!opts.sound || !opts.vol || !opts.engineVol) return
+  initSound()
+  if (!snd) return
+  audition = { rx: selection.rx, start: snd.a.currentTime }
+  $('listen').setAttribute('aria-pressed', 'true')
+  soundUpdate()
+}
+function updateEngine(p, gas) {
+  const { a, engine, buf } = snd
+  const playing = session.state === 'play'
+  const rx = selection.rx
+  const elapsed = audition ? a.currentTime - audition.start : 0
+  if (audition && (!viewing() || rx !== audition.rx || document.hidden || elapsed >= 4.2)) stopPreview()
+  const active = opts.sound && (playing || !!audition)
+  if (snd.voice && (!active || snd.voice.rx !== rx)) {
+    snd.voice.stop()
+    snd.voice = null
+  }
+  engine.gain.setTargetAtTime(active ? 1 : 0, a.currentTime, 0.02)
+  if (!active) return
+  snd.voice ??= createEngine(a, engine, buf, rx)
+  if (!snd.voice) {
+    if (audition) stopPreview()
+    return
+  }
+  if (audition) {
+    // A stationary throttle blip. The preview never mutates the simulated car.
+    const u = clamp((elapsed - 0.56) / 1.62)
+    const rpm = 900 + 6450 * u * u * (3 - 2 * u) * Math.exp(-Math.max(0, elapsed - 2.27) * 2.65)
+    snd.voice.update(rpm, elapsed > 0.56 && elapsed < 2.27, 1, false)
+  } else snd.voice.update(p.rpm, gas, p.gear, opts.cockpit)
+}
+
 function initSound() {
   if (!opts.sound) return
   try {
@@ -28,20 +76,7 @@ function initSound() {
     }
     const motor = gain(clamp(opts.engineVol)),
       ambient = gain(clamp(opts.ambientVol))
-    let engine = gain(0, motor),
-      osc = [],
-      filter = a.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = 560
-    filter.Q.value = 1.1
-    filter.connect(engine)
-    for (let i = 0; i < 5; i++) {
-      let o = a.createOscillator()
-      o.type = i === 0 ? 'sawtooth' : i === 1 ? 'triangle' : 'sine'
-      o.connect(gain([0.18, 0.32, 0.115, 0.076, 0.045][i], filter))
-      o.start()
-      osc.push(o)
-    }
+    const engine = gain(0, motor)
     let buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate),
       data = buf.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -69,8 +104,7 @@ function initSound() {
       motor,
       ambient,
       engine,
-      osc,
-      filter,
+      voice: null,
       buf,
       wind: noise(670, 0.56),
       skid: noise(1190, 6),
@@ -80,18 +114,14 @@ function initSound() {
 }
 function soundUpdate() {
   if (!snd) return
-  let { a, master, engine, osc, wind, skid, filter } = snd,
+  let { a, master, wind, skid } = snd,
     t = a.currentTime,
     p = session.player,
     gas = !!(controls.keys.KeyW || controls.keys.ArrowUp || opts.auto),
     v = abs(p.v)
   let set = (param, n, s = 0.051) => param.setTargetAtTime(n, t, s)
   set(master.gain, opts.sound ? opts.vol : 0)
-  set(engine.gain, session.state === 'play' ? (gas ? 0.68 : 0.34) : 0)
-  set(filter.frequency, 210 + p.rpm * 0.104 + (gas ? 242 : 0))
-  osc.forEach((o, i) =>
-    set(o.frequency, (p.rpm / 60) * [1.5, 3.012, 4.52, 6, 9.02][i] + sin(t * 12) * 0.43, 0.032),
-  )
+  updateEngine(p, gas)
   set(wind.g.gain, session.state === 'play' ? (opts.rain ? 0.025 : 0) + v * 0.003 : 0)
   set(
     skid.g.gain,
@@ -144,6 +174,11 @@ function mixLevels() {
 }
 function syncMusic(restart = false) {
   musicIcon()
+  // requestAnimationFrame may stop immediately when this tab loses visibility.
+  if (session.state !== 'play' && !viewing() && snd?.voice) {
+    snd.voice.stop()
+    snd.voice = null
+  }
   if (restart || session.state === 'home' || session.state === 'finish') {
     track.pause()
     if (track.readyState) track.currentTime = 0
@@ -202,9 +237,9 @@ function soundIcon() {
     (opts.sound ? 'M16 8Q20 12 16 16M19 5Q26 12 19 19' : 'M16 9L22 15M22 9L16 15') +
     '"/></svg>'
 }
-function whoosh(gap, speed, shift = false) {
+function whoosh(gap, speed) {
   if (!snd || speed < 8 || !opts.sound) return
-  let { a, buf, motor, ambient } = snd,
+  let { a, buf, ambient } = snd,
     t = a.currentTime,
     f = a.createBiquadFilter(),
     n = a.createBufferSource(),
@@ -213,19 +248,21 @@ function whoosh(gap, speed, shift = false) {
   n.buffer = buf
   n.connect(f)
   f.type = 'bandpass'
-  f.Q.value = shift ? 2.9 : 1.55
+  f.Q.value = 1.55
   f.connect(g)
-  g.connect(shift ? motor : ambient)
-  f.frequency.setValueAtTime(shift ? 2640 : 930, t)
-  f.frequency.exponentialRampToValueAtTime(shift ? 850 : 187, t + 0.31)
+  g.connect(ambient)
+  f.frequency.setValueAtTime(930, t)
+  f.frequency.exponentialRampToValueAtTime(187, t + 0.31)
   g.gain.setValueAtTime(0.001, t)
-  g.gain.linearRampToValueAtTime(shift ? 0.087 : v, t + 0.052)
+  g.gain.linearRampToValueAtTime(v, t + 0.052)
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.37)
   n.start(t)
   n.stop(t + 0.38)
 }
 
 export {
+  previewEngine,
+  stopPreview,
   impact,
   initSound,
   mixLevels,
